@@ -1,0 +1,65 @@
+// Unit tests for the shaker synthesis and bar timing.
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shaker_metronome/settings.dart';
+import 'package:shaker_metronome/shaker_synth.dart';
+
+void main() {
+  test('bar length matches tempo and beats', () {
+    const s = MetronomeSettings(bpm: 120, beats: 4);
+    final bar = renderBar(s);
+    expect(bar.seconds, closeTo(2.0, 1e-9));
+    expect(bar.samples.length, 88200);
+    expect(bar.events.length, 4);
+  });
+
+  test('subdivisions add off-beat shakes', () {
+    const s = MetronomeSettings(bpm: 100, beats: 3, perBeat: 4);
+    final bar = renderBar(s);
+    expect(bar.events.length, 12);
+    expect(bar.events.where((e) => e.onBeat).length, 3);
+    expect(bar.seconds, closeTo(1.8, 1e-9));
+  });
+
+  test('swing shifts off-beats but keeps the bar length', () {
+    const s = MetronomeSettings(bpm: 120, beats: 4, perBeat: 2, swing: 50);
+    final t = stepTimes(s);
+    expect(t.barSeconds, closeTo(2.0, 1e-9));
+    expect(t.times[1], greaterThan(0.25)); // late off-beat
+    expect(t.times[2], closeTo(0.5, 1e-9)); // beat 2 stays on the grid
+  });
+
+  test('accent only on beat one when enabled', () {
+    final on = renderBar(const MetronomeSettings(beats: 4));
+    expect(on.events.where((e) => e.accent).length, 1);
+    final off = renderBar(const MetronomeSettings(beats: 4, accent: false));
+    expect(off.events.where((e) => e.accent), isEmpty);
+  });
+
+  test('samples stay in range and are not silent', () {
+    final bar = renderBar(const MetronomeSettings(bpm: 240, perBeat: 4));
+    var peak = 0.0;
+    for (final v in bar.samples) {
+      expect(v.abs(), lessThanOrEqualTo(1.0));
+      if (v.abs() > peak) peak = v.abs();
+    }
+    expect(peak, greaterThan(0.3));
+  });
+
+  test('WAV header is valid', () {
+    final wav = encodeWav(Float64List(100), 44100);
+    expect(wav.length, 44 + 200);
+    expect(String.fromCharCodes(wav.sublist(0, 4)), 'RIFF');
+    expect(String.fromCharCodes(wav.sublist(8, 12)), 'WAVE');
+  });
+
+  test('settings clamp and round-trip', () {
+    final s = const MetronomeSettings().copyWith(bpm: 999, beats: 0);
+    expect(s.bpm, maxBpm);
+    expect(s.beats, 1);
+    final back = MetronomeSettings.fromJson(s.toJson());
+    expect(back.bpm, s.bpm);
+    expect(back.soundDiffers(s), isFalse);
+  });
+}

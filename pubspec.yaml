@@ -1,0 +1,27 @@
+name: shaker_metronome
+description: A metronome that keeps time with a synthesized shaker.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Low-latency audio engine (SoLoud). Plays the rendered bar as a
+  # sample-accurate seamless loop, so timing never drifts.
+  flutter_soloud: ^3.0.0
+  # Puts iOS audio in the "playback" category so the ring/silent switch
+  # does not mute the metronome.
+  audio_session: '>=0.1.21 <0.3.0'
+  shared_preferences: ^2.3.0
+  wakelock_plus: ^1.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

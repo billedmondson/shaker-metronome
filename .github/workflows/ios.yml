@@ -1,0 +1,56 @@
+name: iOS build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate iOS and Android platform folders
+        # Only creates files that don't exist yet; lib/ and test/ are kept.
+        run: |
+          if [ ! -d ios ]; then
+            flutter create --platforms=ios,android --org com.helloband --project-name shaker_metronome .
+          fi
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Unit tests
+        run: flutter test
+
+      - name: Build iOS (unsigned)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package Runner.app
+        run: |
+          cd build/ios/iphoneos
+          zip -qry Runner-unsigned.zip Runner.app
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shaker-metronome-ios-unsigned
+          path: build/ios/iphoneos/Runner-unsigned.zip
+
+      - name: Upload generated ios/ folder
+        # Lets us commit the generated Xcode project once signing is set up.
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-platform-folders
+          path: |
+            ios
+            android
