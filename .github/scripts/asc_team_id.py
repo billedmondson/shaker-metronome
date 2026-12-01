@@ -42,9 +42,12 @@ def get(path, params):
                  "Check the ASC_ISSUER_ID, ASC_KEY_ID and ASC_KEY_P8 secrets.")
 
 
-apps = get("/v1/apps", {"filter[bundleId]": bundle_id})
-if not any(a["attributes"]["bundleId"] == bundle_id for a in apps.get("data", [])):
-    sys.exit(f"No app with bundle ID {bundle_id} in App Store Connect. Create it there first.")
+apps = get("/v1/apps", {"limit": 200, "fields[apps]": "name,bundleId"})
+found = [(a["attributes"]["name"], a["attributes"]["bundleId"]) for a in apps.get("data", [])]
+if not any(b == bundle_id for _, b in found):
+    listing = "\n".join(f"  {n}: {b}" for n, b in found) or "  (none)"
+    sys.exit(f"No app with bundle ID {bundle_id} in App Store Connect.\n"
+             f"Apps this API key can see:\n{listing}")
 
 ids = get("/v1/bundleIds", {"filter[identifier]": bundle_id, "limit": 200})
 for b in ids.get("data", []):
