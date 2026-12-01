@@ -68,10 +68,11 @@ RenderedBar renderBar(MetronomeSettings s,
     final onBeat = i % s.perBeat == 0;
     final accent = onBeat && beat == 0 && s.accent;
     final forward = i.isEven;
-    var level = onBeat ? 0.75 : s.ghost * 0.75;
+    var level = onBeat ? 0.55 : s.ghost * 0.55;
     if (accent) level = 1.0;
 
-    final hit = renderHit(tone, level, forward, sampleRate, rnd);
+    final hit =
+        renderHit(tone, level, forward, sampleRate, rnd, accent: accent);
     final start =
         (st.times[i] * sampleRate).round() - (_preSwell * sampleRate).round();
     for (var k = 0; k < hit.length; k++) {
@@ -83,30 +84,37 @@ RenderedBar renderBar(MetronomeSettings s,
 
   // Gentle soft-clip so stacked hits at fast tempos never crackle.
   for (var i = 0; i < total; i++) {
-    buf[i] = _tanh(buf[i] * 0.9);
+    buf[i] = _tanh(buf[i] * 0.8);
   }
   return RenderedBar(buf, sampleRate, st.barSeconds, events);
 }
 
 /// A single shaker stroke: grainy noise through a band-pass and a
 /// high-pass filter, with a short swell before the hit and a fast decay.
+/// An [accent] stroke is a harder shake: lower, longer, and with the
+/// "thump" of the beads hitting the shell wall layered underneath.
 Float64List renderHit(ShakerTone tone, double level, bool forward,
-    int sampleRate, math.Random rnd) {
+    int sampleRate, math.Random rnd,
+    {bool accent = false}) {
   final len = tone.length *
       (forward ? 1.15 : 1.0) *
+      (accent ? 1.6 : 1.0) *
       (1 + (rnd.nextDouble() - 0.5) * 0.15);
   final n = ((len + _preSwell + 0.01) * sampleRate).round();
   final out = Float64List(n);
 
-  final freq =
-      tone.freq * (forward ? 1.0 : 0.88) * (1 + (rnd.nextDouble() - 0.5) * 0.08);
+  final freq = tone.freq *
+      (forward ? 1.0 : 0.88) *
+      (accent ? 0.72 : 1.0) *
+      (1 + (rnd.nextDouble() - 0.5) * 0.08);
   final bp = _Biquad.bandPass(freq, tone.q, sampleRate);
-  final hp = _Biquad.highPass(2200, 0.707, sampleRate);
+  final hp = _Biquad.highPass(accent ? 1600 : 2200, 0.707, sampleRate);
 
   var peak = 1e-9;
   for (var i = 0; i < n; i++) {
     // "Bead" texture: most samples are quiet, some are loud grains.
-    final w = (rnd.nextDouble() * 2 - 1) * (rnd.nextDouble() < 0.35 ? 1.0 : 0.35);
+    final w =
+        (rnd.nextDouble() * 2 - 1) * (rnd.nextDouble() < 0.35 ? 1.0 : 0.35);
     final v = hp.process(bp.process(w));
     out[i] = v;
     if (v.abs() > peak) peak = v.abs();
@@ -124,6 +132,23 @@ Float64List renderHit(ShakerTone tone, double level, bool forward,
       env = math.exp(-(t - 0.004) / decayTau);
     }
     out[i] = out[i] / peak * env * level;
+  }
+
+  if (accent) {
+    final body = _Biquad.bandPass(1100, 1.3, sampleRate);
+    final start = (_preSwell * sampleRate).round();
+    final m = math.min(n - start, (0.04 * sampleRate).round());
+    final thump = Float64List(m);
+    var tp = 1e-9;
+    for (var i = 0; i < m; i++) {
+      thump[i] = body.process(rnd.nextDouble() * 2 - 1);
+      if (thump[i].abs() > tp) tp = thump[i].abs();
+    }
+    for (var i = 0; i < m; i++) {
+      final t = i / sampleRate;
+      final env = t < 0.003 ? t / 0.003 : math.exp(-(t - 0.003) / 0.006);
+      out[start + i] += thump[i] / tp * env * level * 0.7;
+    }
   }
   return out;
 }

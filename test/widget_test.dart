@@ -37,6 +37,25 @@ void main() {
     expect(off.events.where((e) => e.accent), isEmpty);
   });
 
+  test('accented beat one is clearly louder than other beats', () {
+    double peakIn(RenderedBar bar, double from, double to) {
+      var p = 0.0;
+      final a = (from * bar.sampleRate).round(), b = (to * bar.sampleRate).round();
+      for (var i = a; i < b; i++) {
+        if (bar.samples[i].abs() > p) p = bar.samples[i].abs();
+      }
+      return p;
+    }
+
+    final on = renderBar(const MetronomeSettings(bpm: 60, beats: 4));
+    expect(peakIn(on, 0, 0.15), greaterThan(peakIn(on, 1.0, 1.15) * 1.4));
+
+    final off =
+        renderBar(const MetronomeSettings(bpm: 60, beats: 4, accent: false));
+    final ratio = peakIn(off, 0, 0.15) / peakIn(off, 1.0, 1.15);
+    expect(ratio, inInclusiveRange(0.8, 1.25));
+  });
+
   test('samples stay in range and are not silent', () {
     final bar = renderBar(const MetronomeSettings(bpm: 240, perBeat: 4));
     var peak = 0.0;
