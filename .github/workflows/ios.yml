@@ -27,6 +27,11 @@ jobs:
       - name: Get packages
         run: flutter pub get
 
+      - name: Generate app icons
+        run: |
+          flutter pub get
+          dart run flutter_launcher_icons
+
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 

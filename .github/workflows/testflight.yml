@@ -44,6 +44,11 @@ jobs:
           grep -q "PRODUCT_BUNDLE_IDENTIFIER = ${BUNDLE_ID};" ios/Runner.xcodeproj/project.pbxproj || {
             echo "::error::Xcode project bundle IDs:"; grep PRODUCT_BUNDLE_IDENTIFIER ios/Runner.xcodeproj/project.pbxproj | sort -u; exit 1; }
 
+      - name: Generate app icons
+        run: |
+          flutter pub get
+          dart run flutter_launcher_icons
+
       - name: Write API key
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
