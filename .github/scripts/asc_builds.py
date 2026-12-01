@@ -54,4 +54,4 @@ print("Beta groups:", [(g["attributes"]["name"], g["attributes"]["isInternalGrou
 for g in groups:
     testers = get(f"/v1/betaGroups/{g['id']}/betaTesters", {"limit": 50})["data"]
     print(f"  {g['attributes']['name']} testers:",
-          [t["attributes"].get("email") for t in testers] or "none")
+          [(t["attributes"].get("email"), t["attributes"].get("state"), t["attributes"].get("inviteType")) for t in testers] or "none")
