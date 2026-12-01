@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  BUNDLE_ID: com.helloband.shakerMetronome
+  BUNDLE_ID: com.amplicoda.shakermetronome
   APP_NAME: Shaker Metronome
 
 jobs:
@@ -38,8 +38,9 @@ jobs:
             flutter create --platforms=ios,android --org com.helloband --project-name shaker_metronome .
           fi
 
-      - name: Check bundle ID
+      - name: Set bundle ID to match App Store Connect
         run: |
+          perl -pi -e 's/com\.helloband\.shakerMetronome/$ENV{BUNDLE_ID}/g' ios/Runner.xcodeproj/project.pbxproj
           grep -q "PRODUCT_BUNDLE_IDENTIFIER = ${BUNDLE_ID};" ios/Runner.xcodeproj/project.pbxproj || {
             echo "::error::Xcode project bundle IDs:"; grep PRODUCT_BUNDLE_IDENTIFIER ios/Runner.xcodeproj/project.pbxproj | sort -u; exit 1; }
 
