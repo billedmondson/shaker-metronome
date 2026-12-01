@@ -66,7 +66,7 @@ RenderedBar renderBar(MetronomeSettings s,
   for (var i = 0; i < st.times.length; i++) {
     final beat = i ~/ s.perBeat;
     final onBeat = i % s.perBeat == 0;
-    final accent = onBeat && beat == 0 && s.accent;
+    final accent = onBeat && beat == s.accentIndex;
     final forward = i.isEven;
     var level = onBeat ? 0.55 : s.ghost * 0.55;
     if (accent) level = 1.0;

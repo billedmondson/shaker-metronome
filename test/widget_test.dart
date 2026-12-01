@@ -30,11 +30,20 @@ void main() {
     expect(t.times[2], closeTo(0.5, 1e-9)); // beat 2 stays on the grid
   });
 
-  test('accent only on beat one when enabled', () {
+  test('accent lands on the chosen beat, or nowhere', () {
     final on = renderBar(const MetronomeSettings(beats: 4));
-    expect(on.events.where((e) => e.accent).length, 1);
-    final off = renderBar(const MetronomeSettings(beats: 4, accent: false));
+    expect(on.events.where((e) => e.accent).single.beat, 0);
+    for (var b = 1; b <= 4; b++) {
+      final bar = renderBar(MetronomeSettings(beats: 4, perBeat: 2, accentBeat: b));
+      final acc = bar.events.where((e) => e.accent).toList();
+      expect(acc.length, 1);
+      expect(acc.single.beat, b - 1);
+      expect(acc.single.onBeat, isTrue);
+    }
+    final off = renderBar(const MetronomeSettings(beats: 4, accentBeat: 0));
     expect(off.events.where((e) => e.accent), isEmpty);
+    final outside = renderBar(const MetronomeSettings(beats: 3, accentBeat: 4));
+    expect(outside.events.where((e) => e.accent), isEmpty);
   });
 
   test('accented beat one is clearly louder than other beats', () {
@@ -51,7 +60,7 @@ void main() {
     expect(peakIn(on, 0, 0.15), greaterThan(peakIn(on, 1.0, 1.15) * 1.4));
 
     final off =
-        renderBar(const MetronomeSettings(bpm: 60, beats: 4, accent: false));
+        renderBar(const MetronomeSettings(bpm: 60, beats: 4, accentBeat: 0));
     final ratio = peakIn(off, 0, 0.15) / peakIn(off, 1.0, 1.15);
     expect(ratio, inInclusiveRange(0.8, 1.25));
   });
@@ -71,6 +80,12 @@ void main() {
     expect(wav.length, 44 + 200);
     expect(String.fromCharCodes(wav.sublist(0, 4)), 'RIFF');
     expect(String.fromCharCodes(wav.sublist(8, 12)), 'WAVE');
+  });
+
+  test('old saved accent setting still loads', () {
+    expect(MetronomeSettings.fromJson({'accent': true}).accentBeat, 1);
+    expect(MetronomeSettings.fromJson({'accent': false}).accentBeat, 0);
+    expect(MetronomeSettings.fromJson({'accentBeat': 3}).accentBeat, 3);
   });
 
   test('settings clamp and round-trip', () {

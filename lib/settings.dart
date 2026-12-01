@@ -32,6 +32,7 @@ const shakerTones = [
 
 const tempoPresets = [60, 80, 96, 110, 120, 140, 160];
 const minBpm = 30;
+const maxAccentBeat = 4;
 const maxBpm = 260;
 
 String tempoTerm(int bpm) {
@@ -57,7 +58,7 @@ class MetronomeSettings {
   final int beats; // beats per bar, 1-12
   final int perBeat; // shakes per beat: 1, 2, 3 or 4
   final int swing; // 0-60 (%), only for 2 or 4 per beat
-  final bool accent;
+  final int accentBeat; // 0 = no accent, otherwise the accented beat (1-4)
   final int tone; // index into shakerTones
   final double volume; // 0-1
   final double ghost; // 0.1-1, level of off-beat shakes
@@ -67,7 +68,7 @@ class MetronomeSettings {
     this.beats = 4,
     this.perBeat = 1,
     this.swing = 0,
-    this.accent = true,
+    this.accentBeat = 1,
     this.tone = 0,
     this.volume = 0.8,
     this.ghost = 0.45,
@@ -75,12 +76,17 @@ class MetronomeSettings {
 
   bool get swingAllowed => perBeat == 2 || perBeat == 4;
 
+  /// The 0-based beat that gets the accent, or -1 for none (including when
+  /// the chosen beat is beyond the bar, e.g. beat 4 in 3/4).
+  int get accentIndex =>
+      accentBeat >= 1 && accentBeat <= beats ? accentBeat - 1 : -1;
+
   MetronomeSettings copyWith({
     int? bpm,
     int? beats,
     int? perBeat,
     int? swing,
-    bool? accent,
+    int? accentBeat,
     int? tone,
     double? volume,
     double? ghost,
@@ -90,7 +96,7 @@ class MetronomeSettings {
         beats: (beats ?? this.beats).clamp(1, 12),
         perBeat: perBeat ?? this.perBeat,
         swing: (swing ?? this.swing).clamp(0, 60),
-        accent: accent ?? this.accent,
+        accentBeat: (accentBeat ?? this.accentBeat).clamp(0, maxAccentBeat),
         tone: (tone ?? this.tone).clamp(0, shakerTones.length - 1),
         volume: (volume ?? this.volume).clamp(0.0, 1.0),
         ghost: (ghost ?? this.ghost).clamp(0.1, 1.0),
@@ -103,7 +109,7 @@ class MetronomeSettings {
       beats != o.beats ||
       perBeat != o.perBeat ||
       swing != o.swing ||
-      accent != o.accent ||
+      accentBeat != o.accentBeat ||
       tone != o.tone ||
       ghost != o.ghost;
 
@@ -112,7 +118,7 @@ class MetronomeSettings {
         'beats': beats,
         'perBeat': perBeat,
         'swing': swing,
-        'accent': accent,
+        'accentBeat': accentBeat,
         'tone': tone,
         'volume': volume,
         'ghost': ghost,
@@ -125,7 +131,9 @@ class MetronomeSettings {
       beats: (j['beats'] as num?)?.toInt(),
       perBeat: (j['perBeat'] as num?)?.toInt(),
       swing: (j['swing'] as num?)?.toInt(),
-      accent: j['accent'] as bool?,
+      // older saves stored a bool for "accent beat one"
+      accentBeat: (j['accentBeat'] as num?)?.toInt() ??
+          (j['accent'] is bool ? ((j['accent'] as bool) ? 1 : 0) : null),
       tone: (j['tone'] as num?)?.toInt(),
       volume: (j['volume'] as num?)?.toDouble(),
       ghost: (j['ghost'] as num?)?.toDouble(),

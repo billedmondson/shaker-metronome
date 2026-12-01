@@ -222,7 +222,7 @@ class _MetronomePageState extends State<MetronomePage>
             runSpacing: 10,
             children: List.generate(s.beats, (i) {
               final on = e != null && e.beat == i;
-              final ac = i == 0 && s.accent;
+              final ac = i == s.accentIndex;
               return AnimatedScale(
                 scale: on ? 1.25 : 1,
                 duration: const Duration(milliseconds: 60),
@@ -377,12 +377,32 @@ class _MetronomePageState extends State<MetronomePage>
   Widget _beatsCard() => _card('Beats per bar', [
         _chips([for (var i = 1; i <= 12; i++) '$i'], s.beats - 1,
             (i) => _update(s.copyWith(beats: i + 1))),
-        SwitchListTile.adaptive(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Accent beat one'),
-          value: s.accent,
-          onChanged: (v) => _update(s.copyWith(accent: v)),
+        const SizedBox(height: 12),
+        const Text('Accent', style: TextStyle(color: mute)),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (var a = 0; a <= maxAccentBeat; a++)
+              ChoiceChip(
+                label: Text(a == 0 ? 'None' : 'Beat $a'),
+                selected: s.accentBeat == a,
+                showCheckmark: false,
+                // a beat past the end of the bar can't be accented
+                onSelected: a <= s.beats
+                    ? (_) => _update(s.copyWith(accentBeat: a))
+                    : null,
+              ),
+          ],
         ),
+        if (s.accentBeat > s.beats)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+                'Beat ${s.accentBeat} isn\'t in a ${s.beats}-beat bar, so no beat is accented.',
+                style: const TextStyle(color: mute, fontSize: 13)),
+          ),
       ]);
 
   Widget _patternCard() => _card('Shake pattern', [
