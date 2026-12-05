@@ -1,5 +1,5 @@
 // Unit tests for the shaker synthesis and bar timing.
-import 'dart:math';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -76,14 +76,15 @@ void main() {
     }
 
     const base = MetronomeSettings(bpm: 60, beats: 4, accentBeat: 0);
-    final off = renderBar(base);
-    final on = renderBar(base.copyWith(cowbell: true));
+    final bell = decodeWav16(File('assets/sounds/cowbell.wav').readAsBytesSync());
+    expect(bell.length, greaterThan(15000)); // ~0.45 s at 44.1 kHz
+    final off = renderBar(base, cowbell: bell);
+    final on = renderBar(base.copyWith(cowbell: true), cowbell: bell);
     expect(on.samples.length, off.samples.length);
     // beat 1 gets much louder with the cowbell...
     expect(energy(on, 0, 0.3), greaterThan(energy(off, 0, 0.3) * 2));
     // ...while beat 2 (1 s later, after the bell has died away) is unchanged
     expect(energy(on, 1.0, 1.3), closeTo(energy(off, 1.0, 1.3), energy(off, 1.0, 1.3) * 0.01));
-    expect(renderCowbell(44100, Random(1)).length, greaterThan(0));
   });
 
   test('samples stay in range and are not silent', () {

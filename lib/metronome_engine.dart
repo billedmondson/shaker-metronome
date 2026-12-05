@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:audio_session/audio_session.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_soloud/flutter_soloud.dart';
 
 import 'settings.dart';
@@ -18,6 +20,7 @@ class MetronomeEngine {
   AudioSource? _source;
   SoundHandle? _handle;
   RenderedBar? _bar;
+  Float64List? _cowbell;
   final _clock = Stopwatch();
   int _loadCount = 0;
   Future<void> _queue = Future.value();
@@ -43,6 +46,14 @@ class MetronomeEngine {
       await session.configure(const AudioSessionConfiguration.music());
       _session = session;
     }
+    if (_cowbell == null) {
+      try {
+        final data = await rootBundle.load('assets/sounds/cowbell.wav');
+        _cowbell = decodeWav16(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+      } catch (_) {
+        // without the asset the metronome still plays, just with no cowbell
+      }
+    }
     if (!_soloud.isInitialized) {
       await _soloud.init();
     }
@@ -52,7 +63,7 @@ class MetronomeEngine {
         await _ensureReady();
         await _stopInternal();
         await _session?.setActive(true);
-        final bar = renderBar(s);
+        final bar = renderBar(s, cowbell: _cowbell);
         final src = await _soloud.loadMem('bar_${_loadCount++}.wav', bar.toWav());
         final h = await _soloud.play(src, volume: s.volume, looping: true);
         _clock

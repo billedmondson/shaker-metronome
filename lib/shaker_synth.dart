@@ -54,8 +54,11 @@ const _preSwell = 0.012; // seconds of bead movement before the hit
 
 /// Renders one bar as a seamless loop. Hits that start before 0 wrap
 /// around to the end, so looping the buffer is sample-accurate.
+///
+/// [cowbell] is the recorded cowbell strike (at [sampleRate]); it plays on
+/// beat 1 when the setting is on.
 RenderedBar renderBar(MetronomeSettings s,
-    {int sampleRate = 44100, int seed = 7}) {
+    {int sampleRate = 44100, int seed = 7, Float64List? cowbell}) {
   final rnd = math.Random(seed);
   final st = stepTimes(s);
   final total = (st.barSeconds * sampleRate).round();
@@ -82,11 +85,12 @@ RenderedBar renderBar(MetronomeSettings s,
     events.add(ShakeEvent(st.times[i], beat, onBeat, accent, forward));
   }
 
-  if (s.cowbell) {
-    // Cowbell on beat 1; its tail wraps around the loop like the shakes.
-    final bell = renderCowbell(sampleRate, rnd);
-    for (var k = 0; k < bell.length; k++) {
-      buf[k % total] += bell[k] * 0.75;
+  if (s.cowbell && cowbell != null) {
+    // The sample starts 2 ms before the stick lands, so place it that much
+    // early; its tail wraps around the loop like the shakes.
+    final start = total - (0.002 * sampleRate).round();
+    for (var k = 0; k < cowbell.length; k++) {
+      buf[(start + k) % total] += cowbell[k] * 0.7;
     }
   }
 
@@ -161,46 +165,30 @@ Float64List renderHit(ShakerTone tone, double level, bool forward,
   return out;
 }
 
-/// An acoustic-style cowbell: a stick click plus a cluster of inharmonic
-/// metal partials, each fading at its own rate (the high ones fastest).
-Float64List renderCowbell(int sampleRate, math.Random rnd) {
-  const partials = [
-    // freq Hz, level, decay seconds
-    (562.0, 0.55, 0.30),
-    (845.0, 1.00, 0.24),
-    (1340.0, 0.45, 0.12),
-    (1715.0, 0.35, 0.09),
-    (2610.0, 0.20, 0.05),
-  ];
-  final n = (0.9 * sampleRate).round();
-  final fade = (0.08 * sampleRate).round(); // no click where the tail ends
-  final out = Float64List(n);
-  for (final (f, level, decay) in partials) {
-    final w = 2 * math.pi * f / sampleRate;
-    final phase = rnd.nextDouble() * 2 * math.pi;
-    for (var i = 0; i < n; i++) {
-      final t = i / sampleRate;
-      final attack = t < 0.002 ? t / 0.002 : 1.0;
-      final release = i > n - fade ? (n - i) / fade : 1.0;
-      out[i] +=
-          math.sin(w * i + phase) * level * attack * release * math.exp(-t / decay);
+/// Decodes a 16-bit PCM WAV (mono, or the first channel of stereo) to
+/// floats in -1..1. Used for the recorded cowbell asset.
+Float64List decodeWav16(Uint8List bytes) {
+  final d = ByteData.sublistView(bytes);
+  var channels = 1;
+  var p = 12;
+  while (p + 8 <= d.lengthInBytes) {
+    final id = String.fromCharCodes(bytes.sublist(p, p + 4));
+    final size = d.getUint32(p + 4, Endian.little);
+    if (id == 'fmt ') {
+      channels = d.getUint16(p + 10, Endian.little);
+      final bits = d.getUint16(p + 22, Endian.little);
+      if (bits != 16) throw const FormatException('Only 16-bit WAV is supported');
+    } else if (id == 'data') {
+      final frames = size ~/ (2 * channels);
+      final out = Float64List(frames);
+      for (var i = 0; i < frames; i++) {
+        out[i] = d.getInt16(p + 8 + i * 2 * channels, Endian.little) / 32768.0;
+      }
+      return out;
     }
+    p += 8 + size + (size.isOdd ? 1 : 0);
   }
-  // stick click: a few milliseconds of bright filtered noise
-  final click = _Biquad.bandPass(3800, 1.2, sampleRate);
-  final clickLen = (0.006 * sampleRate).round();
-  for (var i = 0; i < clickLen; i++) {
-    final env = math.exp(-i / (0.0012 * sampleRate));
-    out[i] += click.process(rnd.nextDouble() * 2 - 1) * env * 2.5;
-  }
-  var peak = 1e-9;
-  for (final v in out) {
-    if (v.abs() > peak) peak = v.abs();
-  }
-  for (var i = 0; i < n; i++) {
-    out[i] /= peak;
-  }
-  return out;
+  throw const FormatException('No data chunk in WAV');
 }
 
 double _tanh(double x) {
