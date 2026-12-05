@@ -82,6 +82,14 @@ RenderedBar renderBar(MetronomeSettings s,
     events.add(ShakeEvent(st.times[i], beat, onBeat, accent, forward));
   }
 
+  if (s.cowbell) {
+    // Cowbell on beat 1; its tail wraps around the loop like the shakes.
+    final bell = renderCowbell(sampleRate, rnd);
+    for (var k = 0; k < bell.length; k++) {
+      buf[k % total] += bell[k] * 0.75;
+    }
+  }
+
   // Gentle soft-clip so stacked hits at fast tempos never crackle.
   for (var i = 0; i < total; i++) {
     buf[i] = _tanh(buf[i] * 0.8);
@@ -149,6 +157,48 @@ Float64List renderHit(ShakerTone tone, double level, bool forward,
       final env = t < 0.003 ? t / 0.003 : math.exp(-(t - 0.003) / 0.006);
       out[start + i] += thump[i] / tp * env * level * 0.7;
     }
+  }
+  return out;
+}
+
+/// An acoustic-style cowbell: a stick click plus a cluster of inharmonic
+/// metal partials, each fading at its own rate (the high ones fastest).
+Float64List renderCowbell(int sampleRate, math.Random rnd) {
+  const partials = [
+    // freq Hz, level, decay seconds
+    (562.0, 0.55, 0.30),
+    (845.0, 1.00, 0.24),
+    (1340.0, 0.45, 0.12),
+    (1715.0, 0.35, 0.09),
+    (2610.0, 0.20, 0.05),
+  ];
+  final n = (0.9 * sampleRate).round();
+  final fade = (0.08 * sampleRate).round(); // no click where the tail ends
+  final out = Float64List(n);
+  for (final (f, level, decay) in partials) {
+    final w = 2 * math.pi * f / sampleRate;
+    final phase = rnd.nextDouble() * 2 * math.pi;
+    for (var i = 0; i < n; i++) {
+      final t = i / sampleRate;
+      final attack = t < 0.002 ? t / 0.002 : 1.0;
+      final release = i > n - fade ? (n - i) / fade : 1.0;
+      out[i] +=
+          math.sin(w * i + phase) * level * attack * release * math.exp(-t / decay);
+    }
+  }
+  // stick click: a few milliseconds of bright filtered noise
+  final click = _Biquad.bandPass(3800, 1.2, sampleRate);
+  final clickLen = (0.006 * sampleRate).round();
+  for (var i = 0; i < clickLen; i++) {
+    final env = math.exp(-i / (0.0012 * sampleRate));
+    out[i] += click.process(rnd.nextDouble() * 2 - 1) * env * 2.5;
+  }
+  var peak = 1e-9;
+  for (final v in out) {
+    if (v.abs() > peak) peak = v.abs();
+  }
+  for (var i = 0; i < n; i++) {
+    out[i] /= peak;
   }
   return out;
 }

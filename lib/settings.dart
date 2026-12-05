@@ -62,6 +62,7 @@ class MetronomeSettings {
   final int tone; // index into shakerTones
   final double volume; // 0-1
   final double ghost; // 0.1-1, level of off-beat shakes
+  final bool cowbell; // cowbell on beat 1
 
   const MetronomeSettings({
     this.bpm = 96,
@@ -72,6 +73,7 @@ class MetronomeSettings {
     this.tone = 0,
     this.volume = 0.8,
     this.ghost = 0.45,
+    this.cowbell = false,
   });
 
   bool get swingAllowed => perBeat == 2 || perBeat == 4;
@@ -90,6 +92,7 @@ class MetronomeSettings {
     int? tone,
     double? volume,
     double? ghost,
+    bool? cowbell,
   }) =>
       MetronomeSettings(
         bpm: (bpm ?? this.bpm).clamp(minBpm, maxBpm),
@@ -100,6 +103,7 @@ class MetronomeSettings {
         tone: (tone ?? this.tone).clamp(0, shakerTones.length - 1),
         volume: (volume ?? this.volume).clamp(0.0, 1.0),
         ghost: (ghost ?? this.ghost).clamp(0.1, 1.0),
+        cowbell: cowbell ?? this.cowbell,
       );
 
   /// True when a change needs the audio loop to be re-rendered
@@ -111,7 +115,8 @@ class MetronomeSettings {
       swing != o.swing ||
       accentBeat != o.accentBeat ||
       tone != o.tone ||
-      ghost != o.ghost;
+      ghost != o.ghost ||
+      cowbell != o.cowbell;
 
   Map<String, dynamic> toJson() => {
         'bpm': bpm,
@@ -122,6 +127,7 @@ class MetronomeSettings {
         'tone': tone,
         'volume': volume,
         'ghost': ghost,
+        'cowbell': cowbell,
       };
 
   factory MetronomeSettings.fromJson(Map<String, dynamic> j) {
@@ -137,6 +143,7 @@ class MetronomeSettings {
       tone: (j['tone'] as num?)?.toInt(),
       volume: (j['volume'] as num?)?.toDouble(),
       ghost: (j['ghost'] as num?)?.toDouble(),
+      cowbell: j['cowbell'] as bool?,
     );
   }
 

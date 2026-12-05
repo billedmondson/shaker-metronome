@@ -433,6 +433,12 @@ class _MetronomePageState extends State<MetronomePage>
             (v) => _update(s.copyWith(volume: v))),
         _sliderRow('Ghosts', s.ghost, 0.1, 1, '${(s.ghost * 100).round()}%',
             (v) => _update(s.copyWith(ghost: v))),
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Cowbell on beat 1'),
+          value: s.cowbell,
+          onChanged: (v) => _update(s.copyWith(cowbell: v)),
+        ),
       ]);
 }
 
